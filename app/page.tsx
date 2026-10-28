@@ -5,7 +5,7 @@ import { Activity, ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, ExternalLink,
 
 const sampleAddress = 'inj1q3f9z7w8x6k2m4n5p0v9c8b7a6s5d4f3g2h1j0';
 const assets = [
-  { symbol: 'INJ', name: 'Injective', amount: '263.84', value: '$6,912.61', change: '+4.8%', color: '#00f2c3' },
+  { symbol: 'INJ', name: 'Injective', amount: '263.84', value: '$6,912.61', change: '+4.8%', color: '#9b87ff' },
   { symbol: 'USDT', name: 'Tether', amount: '1,842.20', value: '$1,842.20', change: '+0.1%', color: '#26a17b' },
   { symbol: 'HDRO', name: 'Hydro', amount: '12,450.00', value: '$613.08', change: '-2.4%', color: '#9a8cff' },
   { symbol: 'TIA', name: 'Celestia', amount: '41.06', value: '$338.75', change: '+1.9%', color: '#7c64ff' },
@@ -106,7 +106,7 @@ export default function Home() {
               <div className="card-label"><span>Total portfolio value</span><span className="gain">+3.72% <small>24h</small></span></div>
               <strong className="portfolio-value">$9,706.64</strong>
               <div className="chart" aria-label="Portfolio value increased over the last seven days">
-                <svg viewBox="0 0 700 170" role="img"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#00e6b4" stopOpacity=".3"/><stop offset="100%" stopColor="#00e6b4" stopOpacity="0"/></linearGradient></defs><path className="area" d="M0 138 C75 135 82 105 145 112 S226 131 282 88 S376 114 425 71 S501 80 550 43 S630 55 700 15 L700 170 L0 170Z"/><path className="line" d="M0 138 C75 135 82 105 145 112 S226 131 282 88 S376 114 425 71 S501 80 550 43 S630 55 700 15"/></svg>
+                <svg viewBox="0 0 700 170" role="img"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity=".36"/><stop offset="100%" stopColor="#8b5cf6" stopOpacity="0"/></linearGradient></defs><path className="area" d="M0 138 C75 135 82 105 145 112 S226 131 282 88 S376 114 425 71 S501 80 550 43 S630 55 700 15 L700 170 L0 170Z"/><path className="line" d="M0 138 C75 135 82 105 145 112 S226 131 282 88 S376 114 425 71 S501 80 550 43 S630 55 700 15"/></svg>
                 <div className="chart-labels"><span>Oct 22</span><span>Oct 24</span><span>Oct 26</span><span>Today</span></div>
               </div>
             </article>
