@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS wallet_monitor_state (
+  wallet TEXT PRIMARY KEY NOT NULL,
+  initialized INTEGER NOT NULL DEFAULT 0,
+  seen_hashes TEXT NOT NULL DEFAULT '[]',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
