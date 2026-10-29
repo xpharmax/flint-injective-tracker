@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDownLeft, ArrowUpRight, Bell, Check, Copy, ExternalLink, Eye, LayoutDashboard, Search, Send, Settings, ShieldCheck, Sparkles, WalletCards } from 'lucide-react';
 
-const sampleAddress = 'inj1q3f9z7w8x6k2m4n5p0v9c8b7a6s5d4f3g2h1j0';
+const sampleAddress = 'inj1zruaamrps5fyv28xw8jzn5lsl9xscgqljpg89l';
 const assets = [
   { symbol: 'INJ', name: 'Injective', amount: '263.84', value: '$6,912.61', change: '+4.8%', color: '#9b87ff' },
   { symbol: 'USDT', name: 'Tether', amount: '1,842.20', value: '$1,842.20', change: '+0.1%', color: '#26a17b' },
@@ -123,7 +123,7 @@ export default function Home() {
 
           <section className="telegram-panel" id="settings">
             <div className="telegram-icon"><Send size={21} /></div>
-            <div><p className="eyebrow">Alert delivery</p><h2>Telegram notifications</h2><span>Incoming, outgoing, and balance-change alerts go straight to your private Telegram chat.</span></div>
+            <div><p className="eyebrow">Alert delivery · connected</p><h2>Telegram notifications</h2><span>New wallet transactions are checked every five seconds and sent straight to your private Telegram chat.</span></div>
             <div className="alert-tags"><span>Transfers</span><span>Balance</span><span>Large moves</span></div>
             <button onClick={testTelegram} disabled={telegramStatus === 'sending'}>{telegramStatus === 'sending' ? 'Sending…' : telegramStatus === 'sent' ? 'Test sent' : telegramStatus === 'error' ? 'Connect bot first' : 'Send test alert'}</button>
           </section>
