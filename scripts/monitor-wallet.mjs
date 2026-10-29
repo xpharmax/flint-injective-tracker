@@ -20,12 +20,15 @@ function parseEnv(contents) {
 }
 
 const env = parseEnv(await readFile(envPath, 'utf8'));
-const wallet = env.INJECTIVE_WALLET_ADDRESS;
+const wallets = (env.INJECTIVE_WALLET_ADDRESSES ?? env.INJECTIVE_WALLET_ADDRESS ?? '')
+  .split(',')
+  .map((address) => address.trim())
+  .filter(Boolean);
 const botToken = env.TELEGRAM_BOT_TOKEN;
 const chatId = env.TELEGRAM_CHAT_ID;
 
-if (!/^inj1[a-z0-9]{38}$/.test(wallet ?? '') || !botToken || !chatId) {
-  throw new Error('Wallet address or Telegram settings are missing from .env.local.');
+if (wallets.length === 0 || wallets.some((wallet) => !/^inj1[a-z0-9]{38}$/.test(wallet)) || !botToken || !chatId) {
+  throw new Error('Wallet addresses or Telegram settings are missing from .env.local.');
 }
 
 async function loadState() {
@@ -49,7 +52,7 @@ async function searchTransactions(event) {
   return payload.result?.txs ?? [];
 }
 
-async function fetchWalletTransactions() {
+async function fetchWalletTransactions(wallet) {
   const [sent, received] = await Promise.all([
     searchTransactions(`message.sender='${wallet}'`),
     searchTransactions(`transfer.recipient='${wallet}'`),
@@ -74,20 +77,18 @@ async function sendTelegram(text) {
   if (!response.ok) throw new Error(`Telegram returned ${response.status}`);
 }
 
-async function check() {
-  const state = await loadState();
-  const transactions = await fetchWalletTransactions();
+async function checkWallet(wallet, walletState) {
+  const transactions = await fetchWalletTransactions(wallet);
   const currentHashes = transactions.map((tx) => tx.hash);
 
-  if (!state.initialized) {
-    await saveState({ initialized: true, seen: currentHashes.slice(-50) });
+  if (!walletState.initialized) {
     await sendTelegram(
-      `<b>Flint wallet monitor is active</b>\n<code>${wallet}</code>\nNew Injective transactions will be checked every 5 seconds.`,
+      `<b>Flint wallet monitor added</b>\n<code>${wallet}</code>\nNew Injective transactions will be checked every 5 seconds.`,
     );
-    return;
+    return { initialized: true, seen: currentHashes.slice(-50) };
   }
 
-  const seen = new Set(state.seen ?? []);
+  const seen = new Set(walletState.seen ?? []);
   const newTransactions = transactions.filter((tx) => !seen.has(tx.hash));
 
   for (const tx of newTransactions) {
@@ -96,8 +97,21 @@ async function check() {
     );
   }
 
-  const nextSeen = [...new Set([...(state.seen ?? []), ...currentHashes])].slice(-100);
-  if (newTransactions.length > 0) await saveState({ initialized: true, seen: nextSeen });
+  const nextSeen = [...new Set([...(walletState.seen ?? []), ...currentHashes])].slice(-100);
+  return { initialized: true, seen: nextSeen };
+}
+
+async function check() {
+  const storedState = await loadState();
+  const walletStates = storedState.wallets ?? {
+    [wallets[0]]: { initialized: storedState.initialized ?? false, seen: storedState.seen ?? [] },
+  };
+
+  for (const wallet of wallets) {
+    walletStates[wallet] = await checkWallet(wallet, walletStates[wallet] ?? { initialized: false, seen: [] });
+  }
+
+  await saveState({ wallets: walletStates });
 }
 
 let checking = false;
@@ -113,6 +127,6 @@ async function tick() {
   }
 }
 
-console.log(`Watching ${wallet.slice(0, 10)}… every ${pollIntervalMs / 1000} seconds.`);
+console.log(`Watching ${wallets.length} Injective wallet${wallets.length === 1 ? '' : 's'} every ${pollIntervalMs / 1000} seconds.`);
 await tick();
 setInterval(tick, pollIntervalMs);
