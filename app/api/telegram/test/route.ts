@@ -1,4 +1,9 @@
-export async function POST() {
+export async function POST(request: Request) {
+  const requestOrigin = request.headers.get('origin');
+  const expectedOrigin = new URL(request.url).origin;
+  if (request.headers.get('x-flint-test') !== '1' || (requestOrigin && requestOrigin !== expectedOrigin)) {
+    return Response.json({ error: 'Unauthorized.' }, { status: 401 });
+  }
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
 
@@ -14,6 +19,7 @@ export async function POST() {
       parse_mode: 'HTML',
       text: '<b>Flint alerts are connected ✓</b>\nYour Injective wallet notifications will arrive here.',
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {
