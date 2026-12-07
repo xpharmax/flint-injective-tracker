@@ -1,5 +1,8 @@
+import { env } from 'cloudflare:workers';
 import { getCloudDb } from '@/lib/cloud-db';
 import { configuredWallets, monitorIntervalSeconds } from '@/lib/monitor-config';
+
+const runtimeEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string };
 
 type StoredState = { initialized: number; seen_hashes: string; updated_at: string };
 
@@ -30,7 +33,7 @@ export async function GET() {
     }));
     return Response.json({
       ok: true,
-      telegramConnected: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
+      telegramConnected: Boolean(runtimeEnv.TELEGRAM_BOT_TOKEN && runtimeEnv.TELEGRAM_CHAT_ID),
       intervalSeconds: monitorIntervalSeconds,
       wallets: states,
     }, { headers: { 'cache-control': 'no-store' } });
