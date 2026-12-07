@@ -1,3 +1,7 @@
+import { env } from 'cloudflare:workers';
+
+const runtimeEnv = env as unknown as { INJECTIVE_WALLET_ADDRESSES?: string; INJECTIVE_WALLET_ADDRESS?: string };
+
 export const monitorIntervalSeconds = 60;
 
 const bech32Charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -24,7 +28,7 @@ export function isInjectiveWallet(value: string) {
 }
 
 export function configuredWallets() {
-  const values = (process.env.INJECTIVE_WALLET_ADDRESSES ?? process.env.INJECTIVE_WALLET_ADDRESS ?? '')
+  const values = (runtimeEnv.INJECTIVE_WALLET_ADDRESSES ?? runtimeEnv.INJECTIVE_WALLET_ADDRESS ?? '')
     .split(',')
     .map((wallet) => wallet.trim())
     .filter(Boolean);
