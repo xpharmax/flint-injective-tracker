@@ -1,11 +1,15 @@
+import { env } from 'cloudflare:workers';
+
+const runtimeEnv = env as unknown as { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string };
+
 export async function POST(request: Request) {
   const requestOrigin = request.headers.get('origin');
   const expectedOrigin = new URL(request.url).origin;
   if (request.headers.get('x-flint-test') !== '1' || (requestOrigin && requestOrigin !== expectedOrigin)) {
     return Response.json({ error: 'Unauthorized.' }, { status: 401 });
   }
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  const token = runtimeEnv.TELEGRAM_BOT_TOKEN;
+  const chatId = runtimeEnv.TELEGRAM_CHAT_ID;
 
   if (!token || !chatId) {
     return Response.json({ error: 'Telegram is not connected yet.' }, { status: 503 });
