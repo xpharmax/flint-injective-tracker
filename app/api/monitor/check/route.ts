@@ -130,9 +130,12 @@ async function notifyTransaction(db: D1Database, wallet: string, transaction: In
       .run();
     return true;
   } catch (error) {
+    // Keep the transaction pending and retry with exponential backoff.
+    // claimNotification atomically leases pending rows, so overlapping cron
+    // runs cannot send the same transaction concurrently.
     await db
-      .prepare("UPDATE wallet_monitor_transactions SET lease_until = 0 WHERE wallet = ? AND hash = ? AND status = 'pending'")
-      .bind(wallet, transaction.hash)
+      .prepare("UPDATE wallet_monitor_transactions SET lease_until = ? + MIN(900000, 10000 * (1 << MIN(attempts - 1, 6))) WHERE wallet = ? AND hash = ? AND status = 'pending'")
+      .bind(Date.now(), wallet, transaction.hash)
       .run();
     throw error;
   }
