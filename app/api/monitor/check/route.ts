@@ -78,7 +78,7 @@ function incomingInjAmount(transaction: InjectiveTransaction, wallet: string) {
     const attributes = eventAttributes(event);
     if (attributes.get('receiver') !== wallet) continue;
     const coins = attributes.get('amount') ?? '';
-    for (const match of coins.matchAll(/(\\d+)([a-zA-Z0-9/:._-]+)/g)) {
+    for (const match of coins.matchAll(/(\d+)([a-zA-Z0-9/:._-]+)/g)) {
       if (match[2] === 'inj') total += BigInt(match[1]);
     }
   }
