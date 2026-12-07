@@ -1,9 +1,12 @@
+import { env } from 'cloudflare:workers';
 import { getCloudDb } from '@/lib/cloud-db';
 import { configuredWallets } from '@/lib/monitor-config';
 
 type InjectiveTransaction = { hash: string; height: string };
 type StoredState = { initialized: number; seen_hashes: string };
 type SearchPayload = { error?: { message?: string }; result?: { txs?: InjectiveTransaction[] } };
+
+const runtimeEnv = env as unknown as { MONITOR_SECRET?: string; TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string };
 
 const runLeaseMs = 5 * 60_000;
 const notificationLeaseMs = 120_000;
@@ -22,7 +25,7 @@ function escapeHtml(value: string) {
 }
 
 function isAuthorized(request: Request) {
-  const secret = process.env.MONITOR_SECRET;
+  const secret = runtimeEnv.MONITOR_SECRET;
   return Boolean(secret && request.headers.get('authorization') === `Bearer ${secret}`);
 }
 
@@ -62,8 +65,8 @@ async function fetchWalletTransactions(wallet: string, knownHashes: Set<string>)
 }
 
 async function sendTelegram(text: string) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  const token = runtimeEnv.TELEGRAM_BOT_TOKEN;
+  const chatId = runtimeEnv.TELEGRAM_CHAT_ID;
   if (!token || !chatId) throw new Error('Telegram is not configured.');
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
