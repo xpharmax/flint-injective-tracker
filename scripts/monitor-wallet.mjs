@@ -63,7 +63,7 @@ function incomingInjAmount(tx, wallet) {
     if (event.type !== 'coin_received') continue;
     const attributes = Object.fromEntries((event.attributes ?? []).map(({ key, value }) => [key, value]));
     if (attributes.receiver !== wallet) continue;
-    for (const match of (attributes.amount ?? '').matchAll(/(\\d+)([a-zA-Z0-9/:._-]+)/g)) {
+    for (const match of (attributes.amount ?? '').matchAll(/(\d+)([a-zA-Z0-9/:._-]+)/g)) {
       if (match[2] === 'inj') total += BigInt(match[1]);
     }
   }
