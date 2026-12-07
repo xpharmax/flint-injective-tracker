@@ -53,13 +53,24 @@ async function searchTransactions(event) {
 }
 
 async function fetchWalletTransactions(wallet) {
-  const [sent, received] = await Promise.all([
-    searchTransactions(`message.sender='${wallet}'`),
-    searchTransactions(`transfer.recipient='${wallet}'`),
-  ]);
-  const transactions = new Map();
-  for (const tx of [...sent, ...received]) transactions.set(tx.hash, tx);
-  return [...transactions.values()].sort((a, b) => Number(a.height) - Number(b.height));
+  return (await searchTransactions(`transfer.recipient='${wallet}'`))
+    .sort((a, b) => Number(a.height) - Number(b.height));
+}
+
+function incomingInjAmount(tx, wallet) {
+  let total = 0n;
+  for (const event of tx.tx_result?.events ?? []) {
+    if (event.type !== 'coin_received') continue;
+    const attributes = Object.fromEntries((event.attributes ?? []).map(({ key, value }) => [key, value]));
+    if (attributes.receiver !== wallet) continue;
+    for (const match of (attributes.amount ?? '').matchAll(/(\\d+)([a-zA-Z0-9/:._-]+)/g)) {
+      if (match[2] === 'inj') total += BigInt(match[1]);
+    }
+  }
+  if (total === 0n) return null;
+  const whole = total / 1_000_000_000_000_000_000n;
+  const fraction = (total % 1_000_000_000_000_000_000n).toString().padStart(18, '0').replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
 async function sendTelegram(text) {
@@ -79,7 +90,8 @@ async function sendTelegram(text) {
 
 async function checkWallet(wallet, walletState) {
   const transactions = await fetchWalletTransactions(wallet);
-  const currentHashes = transactions.map((tx) => tx.hash);
+  const incoming = transactions.map((tx) => ({ tx, amount: incomingInjAmount(tx, wallet) })).filter(({ amount }) => amount !== null);
+  const currentHashes = incoming.map(({ tx }) => tx.hash);
 
   if (!walletState.initialized) {
     await sendTelegram(
@@ -89,11 +101,11 @@ async function checkWallet(wallet, walletState) {
   }
 
   const seen = new Set(walletState.seen ?? []);
-  const newTransactions = transactions.filter((tx) => !seen.has(tx.hash));
+  const newTransactions = incoming.filter(({ tx }) => !seen.has(tx.hash));
 
-  for (const tx of newTransactions) {
+  for (const { tx, amount } of newTransactions) {
     await sendTelegram(
-      `<b>New Injective wallet transaction</b>\nWallet: <code>${wallet}</code>\nBlock: <b>${tx.height}</b>\nHash: <code>${tx.hash}</code>\n<a href="https://explorer.injective.network/transaction/${tx.hash}">View transaction</a>`,
+      `<b>INJ received</b>\nAmount: <b>${amount} INJ</b>\nWallet: <code>${wallet}</code>\nBlock: <b>${tx.height}</b>\nHash: <code>${tx.hash}</code>\n<a href="https://explorer.injective.network/transaction/${tx.hash}">View transaction</a>`,
     );
   }
 
