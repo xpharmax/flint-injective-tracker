@@ -2,7 +2,9 @@ import { env } from 'cloudflare:workers';
 import { getCloudDb } from '@/lib/cloud-db';
 import { configuredWallets } from '@/lib/monitor-config';
 
-type InjectiveTransaction = { hash: string; height: string };
+type InjectiveEventAttribute = { key: string; value: string };
+type InjectiveEvent = { type: string; attributes?: InjectiveEventAttribute[] };
+type InjectiveTransaction = { hash: string; height: string; tx_result?: { events?: InjectiveEvent[] } };
 type StoredState = { initialized: number; seen_hashes: string };
 type SearchPayload = { error?: { message?: string }; result?: { txs?: InjectiveTransaction[] } };
 
@@ -55,13 +57,32 @@ async function searchTransactions(event: string, knownHashes: Set<string>): Prom
 }
 
 async function fetchWalletTransactions(wallet: string, knownHashes: Set<string>) {
-  const [sent, received] = await Promise.all([
-    searchTransactions(`message.sender='${wallet}'`, knownHashes),
-    searchTransactions(`transfer.recipient='${wallet}'`, knownHashes),
-  ]);
-  const unique = new Map<string, InjectiveTransaction>();
-  for (const transaction of [...sent, ...received]) unique.set(transaction.hash, transaction);
-  return [...unique.values()].sort((a, b) => Number(a.height) - Number(b.height));
+  return (await searchTransactions(`transfer.recipient='${wallet}'`, knownHashes))
+    .sort((a, b) => Number(a.height) - Number(b.height));
+}
+
+function eventAttributes(event: InjectiveEvent) {
+  return new Map((event.attributes ?? []).map(({ key, value }) => [key, value]));
+}
+
+function formatInjAmount(baseUnits: bigint) {
+  const whole = baseUnits / 1_000_000_000_000_000_000n;
+  const fraction = (baseUnits % 1_000_000_000_000_000_000n).toString().padStart(18, '0').replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
+function incomingInjAmount(transaction: InjectiveTransaction, wallet: string) {
+  let total = 0n;
+  for (const event of transaction.tx_result?.events ?? []) {
+    if (event.type !== 'coin_received') continue;
+    const attributes = eventAttributes(event);
+    if (attributes.get('receiver') !== wallet) continue;
+    const coins = attributes.get('amount') ?? '';
+    for (const match of coins.matchAll(/(\\d+)([a-zA-Z0-9/:._-]+)/g)) {
+      if (match[2] === 'inj') total += BigInt(match[1]);
+    }
+  }
+  return total > 0n ? formatInjAmount(total) : null;
 }
 
 async function sendTelegram(text: string) {
@@ -97,11 +118,11 @@ async function claimNotification(db: D1Database, wallet: string, transaction: In
   return Number(claim.meta.changes ?? 0) === 1;
 }
 
-async function notifyTransaction(db: D1Database, wallet: string, transaction: InjectiveTransaction) {
+async function notifyTransaction(db: D1Database, wallet: string, transaction: InjectiveTransaction, amount: string) {
   if (!(await claimNotification(db, wallet, transaction))) return false;
   try {
     await sendTelegram(
-      `<b>New Injective wallet transaction</b>\nWallet: <code>${escapeHtml(wallet)}</code>\nBlock: <b>${escapeHtml(transaction.height)}</b>\nHash: <code>${escapeHtml(transaction.hash)}</code>\n<a href="https://explorer.injective.network/transaction/${encodeURIComponent(transaction.hash)}">View transaction</a>`,
+      `<b>INJ received</b>\nAmount: <b>${escapeHtml(amount)} INJ</b>\nWallet: <code>${escapeHtml(wallet)}</code>\nBlock: <b>${escapeHtml(transaction.height)}</b>\nHash: <code>${escapeHtml(transaction.hash)}</code>\n<a href="https://explorer.injective.network/transaction/${encodeURIComponent(transaction.hash)}">View transaction</a>`,
     );
     await db
       .prepare("UPDATE wallet_monitor_transactions SET status = 'sent', lease_until = 0, notified_at = CURRENT_TIMESTAMP WHERE wallet = ? AND hash = ?")
@@ -125,7 +146,8 @@ async function checkWallet(wallet: string) {
     .first<StoredState>();
   const seen = state ? parseSeen(state.seen_hashes) : new Set<string>();
   const transactions = await fetchWalletTransactions(wallet, seen ?? new Set());
-  const currentHashes = transactions.map((transaction) => transaction.hash);
+  const incoming = transactions.map((transaction) => ({ transaction, amount: incomingInjAmount(transaction, wallet) })).filter((item): item is { transaction: InjectiveTransaction; amount: string } => item.amount !== null);
+  const currentHashes = incoming.map(({ transaction }) => transaction.hash);
 
   if (!state?.initialized || seen === null) {
     await db
@@ -136,9 +158,9 @@ async function checkWallet(wallet: string) {
   }
 
   let alerts = 0;
-  const newTransactions = transactions.filter((transaction) => !seen.has(transaction.hash));
-  for (const transaction of newTransactions) {
-    if (await notifyTransaction(db, wallet, transaction)) alerts += 1;
+  const newTransactions = incoming.filter(({ transaction }) => !seen.has(transaction.hash));
+  for (const { transaction, amount } of newTransactions) {
+    if (await notifyTransaction(db, wallet, transaction, amount)) alerts += 1;
     seen.add(transaction.hash);
   }
   await persistSeen(db, wallet, [...new Set([...seen, ...currentHashes])]);
